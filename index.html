@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FC TOURNAMENT OPEN 1</title>
+    <style>
+        :root { 
+            --verde: #ccff00; --negro: #050505; --card: #121212;
+            --borde: #282828; --bronce: #cd7f32; --plata: #c0c0c0; --oro: #ffd700;
+            --kahoot-azul: #45a3e5; --kahoot-rojo: #e21b3c; --kahoot-amarillo: #ffa602; --kahoot-morado: #46178f;
+        }
+
+        body { 
+            font-family: 'Arial Narrow', sans-serif; background: var(--negro); color: white; 
+            margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+        }
+
+        /* PANTALLA DE INGRESO */
+        #setup-screen {
+            position: fixed; inset: 0; background: var(--negro); z-index: 3000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 20px; text-align: center; overflow-y: auto;
+        }
+        .setup-card {
+            background: var(--card); border: 2px solid var(--verde); padding: 30px;
+            border-radius: 15px; width: 100%; max-width: 500px;
+        }
+        .registro-fila {
+            display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 5px; margin-bottom: 10px;
+        }
+        .input-registro {
+            width: 100%; background: #222; border: 1px solid var(--borde);
+            color: white; padding: 10px; border-radius: 5px; box-sizing: border-box; font-size: 0.8rem;
+        }
+
+        header {
+            padding: 10px 20px; background: #111; display: flex; justify-content: space-between;
+            align-items: center; border-bottom: 2px solid var(--verde);
+        }
+
+        #bracket-container {
+            flex: 1; display: flex; justify-content: center; align-items: center; gap: 30px; padding: 20px; overflow-x: auto;
+            opacity: 0.3; pointer-events: none; transition: 0.5s;
+        }
+
+        .ronda { display: flex; flex-direction: column; gap: 10px; min-width: 280px; }
+        .titulo-ronda { text-align: center; font-size: 0.7rem; color: #888; text-transform: uppercase; letter-spacing: 2px; }
+
+        .partido { background: var(--card); border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; }
+        .partido.activo { border-color: var(--verde); box-shadow: 0 0 15px rgba(204, 255, 0, 0.3); }
+
+        .jugador-slot {
+            height: 50px; display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--borde); gap: 10px;
+        }
+        .logo-mini { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: #333; border: 1px solid #444; }
+        
+        .inputs-group { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+        .inputs-group input { background: transparent; border: none; color: white; outline: none; font-size: 0.9rem; width: 100%; }
+        
+        .score-box { color: var(--verde); font-weight: 900; font-size: 1.2rem; min-width: 25px; text-align: center; }
+
+        /* MARCADOR TÁCTIL */
+        #pantalla-marcador {
+            display: none; position: fixed; inset: 0; background: var(--negro); z-index: 1000; flex-direction: column;
+        }
+        .tap-area { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; position: relative; }
+        .logo-marcador { width: 120px; height: 120px; object-fit: cover; border-radius: 50%; margin-bottom: 10px; border: 4px solid rgba(255,255,255,0.2); }
+        .t-1 { background: #0a0a0a; border-bottom: 2px solid #222; }
+        .t-2 { background: var(--verde); color: black; }
+        .puntos-display { font-size: 22vh; font-weight: 900; line-height: 1; }
+        .btn-confirmar {
+            position: absolute; top: 50%; right: 20px; transform: translateY(-50%);
+            width: 70px; height: 70px; border-radius: 50%; border: none; background: white; font-size: 2rem; cursor: pointer; z-index: 10;
+        }
+
+        /* PODIO KAHOOT */
+        #podio-final {
+            display: none; position: fixed; inset: 0; background: var(--kahoot-morado); 
+            z-index: 2000; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 40px;
+        }
+        .podio-layout { display: flex; align-items: flex-end; gap: 15px; width: 95%; max-width: 700px; height: 60%; }
+        .columna { flex: 1; display: flex; flex-direction: column; align-items: center; animation: subir 1.2s cubic-bezier(0.17, 0.67, 0.83, 0.67); }
+        .bloque { width: 100%; display: flex; justify-content: center; align-items: center; font-size: 4rem; font-weight: 900; color: rgba(255,255,255,0.3); border-radius: 10px 10px 0 0; }
+        .logo-podio { width: 80px; height: 80px; border-radius: 50%; border: 4px solid white; margin-bottom: 10px; background: white; object-fit: cover; }
+        .nombre-p { font-weight: bold; margin-bottom: 5px; text-align: center; font-size: 1rem; }
+        
+        .c-1 { height: 70%; background: var(--kahoot-amarillo); }
+        .c-2 { height: 45%; background: var(--kahoot-azul); }
+        .c-3 { height: 30%; background: var(--kahoot-rojo); }
+
+        @keyframes subir { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .floating-action {
+            position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%);
+            background: var(--verde); color: black; padding: 15px 40px;
+            border-radius: 50px; font-weight: 900; border: none; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(204, 255, 0, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+<div id="setup-screen">
+    <div class="setup-card">
+        <h2 style="color: var(--verde); margin-top: 0;">REGISTRO DE COMPETIDORES</h2>
+        <div class="registro-fila" style="color: #888; font-size: 0.7rem;">
+            <div>NOMBRE DUEÑO</div><div>URL LOGO</div><div>EQUIPO (5)</div>
+        </div>
+        <div class="registro-fila">
+            <input type="text" class="input-registro" id="nom-1" placeholder="MATÍAS PIZARRO">
+            <input type="text" class="input-registro" id="logo-1" placeholder="URL">
+            <input type="text" class="input-registro" id="tag-1" maxlength="5" placeholder="TAG">
+        </div>
+        <div class="registro-fila">
+            <input type="text" class="input-registro" id="nom-2" placeholder="BENJAMÍN BADILLA">
+            <input type="text" class="input-registro" id="logo-2" placeholder="URL">
+            <input type="text" class="input-registro" id="tag-2" maxlength="5" placeholder="TAG">
+        </div>
+        <div class="registro-fila">
+            <input type="text" class="input-registro" id="nom-3" placeholder="Nombre">
+            <input type="text" class="input-registro" id="logo-3" placeholder="URL">
+            <input type="text" class="input-registro" id="tag-3" maxlength="5" placeholder="TAG">
+        </div>
+        <div class="registro-fila">
+            <input type="text" class="input-registro" id="nom-4" placeholder="Nombre">
+            <input type="text" class="input-registro" id="logo-4" placeholder="URL">
+            <input type="text" class="input-registro" id="tag-4" maxlength="5" placeholder="TAG">
+        </div>
+        
+        <button class="floating-action" style="position: static; transform: none; margin-top: 20px; width: 100%;" onclick="generarTorneo()">GENERAR TORNEO</button>
+    </div>
+</div>
+
+<header>
+    <div style="font-weight: 900;">FC TOURNAMENT <span style="color:var(--verde)">OPEN 1</span></div>
+    <div id="status">FASE DE GRUPOS</div>
+</header>
+
+<div id="bracket-container">
+    <div class="ronda">
+        <div class="titulo-ronda">Round Robin (A-B-C)</div>
+        <div class="partido" id="p0">
+            <div class="jugador-slot">
+                <img id="img-A" class="logo-mini">
+                <div class="inputs-group"><input type="text" id="in-A" readonly></div>
+                <div class="score-box" id="s0">-</div>
+            </div>
+            <div class="jugador-slot">
+                <img id="img-B" class="logo-mini">
+                <div class="inputs-group"><input type="text" id="in-B" readonly></div>
+                <div class="score-box" id="s1">-</div>
+            </div>
+        </div>
+        <div class="partido" id="p1">
+            <div class="jugador-slot">
+                <img id="img-B-r2" class="logo-mini">
+                <div class="inputs-group"><input type="text" id="nA1" readonly></div>
+                <div class="score-box" id="s2">-</div>
+            </div>
+            <div class="jugador-slot">
+                <img id="img-C" class="logo-mini">
+                <div class="inputs-group"><input type="text" id="in-C" readonly></div>
+                <div class="score-box" id="s3">-</div>
+            </div>
+        </div>
+        <div class="partido" id="p2">
+            <div class="jugador-slot">
+                <img id="img-C-r3" class="logo-mini">
+                <div class="inputs-group"><input type="text" id="nA2" readonly></div>
+                <div class="score-box" id="s4">-</div>
+            </div>
+            <div class="jugador-slot">
+                <img id="img-A-r3" class="logo-mini">
+                <div class="inputs-group"><input type="text" id="nA3" readonly></div>
+                <div class="score-box" id="s5">-</div>
+            </div>
+        </div>
+        <div class="titulo-ronda">Clasificado Directo</div>
+        <div class="partido">
+            <div class="jugador-slot">
+                <img id="img-D" class="logo-mini">
+                <div class="inputs-group"><input type="text" id="in-D" readonly></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="ronda">
+        <div class="titulo-ronda">Fase Final</div>
+        <div class="partido" id="p3"><div class="jugador-slot"><img id="img-s1" class="logo-mini"><input id="txt-s1" readonly class="inputs-group"><div id="s6" class="score-box">-</div></div><div class="jugador-slot"><img id="img-s2" class="logo-mini"><input id="txt-s2" readonly class="inputs-group"><div id="s7" class="score-box">-</div></div></div>
+        <div class="partido" style="border-color: var(--bronce)" id="p4"><div class="jugador-slot"><img id="img-b1" class="logo-mini"><input id="txt-b1" readonly class="inputs-group"><div id="s8" class="score-box">-</div></div><div class="jugador-slot"><img id="img-b2" class="logo-mini"><input id="txt-b2" readonly class="inputs-group"><div id="s9" class="score-box">-</div></div></div>
+        <div class="partido" style="border-color: var(--oro)" id="p5"><div class="jugador-slot"><img id="img-f1" class="logo-mini"><input id="txt-f1" readonly class="inputs-group"><div id="s10" class="score-box">-</div></div><div class="jugador-slot"><img id="img-f2" class="logo-mini"><input id="txt-f2" readonly class="inputs-group"><div id="s11" class="score-box">-</div></div></div>
+    </div>
+</div>
+
+<div id="pantalla-marcador">
+    <div class="tap-area t-1" onclick="sc(1)">
+        <img id="m-img1" class="logo-marcador">
+        <div id="m-n1" style="font-weight:bold">--</div>
+        <div class="puntos-display" id="m-s1">0</div>
+    </div>
+    <div class="tap-area t-2" onclick="sc(2)">
+        <img id="m-img2" class="logo-marcador">
+        <div id="m-n2" style="font-weight:bold">--</div>
+        <div class="puntos-display" id="m-s2">0</div>
+    </div>
+    <button class="btn-confirmar" onclick="cerrar()">✔</button>
+</div>
+
+<div id="podio-final">
+    <div class="podio-layout">
+        <div class="columna">
+            <img id="p-img2" class="logo-podio">
+            <div class="nombre-p" id="p-nom2">---</div>
+            <div class="bloque c-2">2</div>
+        </div>
+        <div class="columna">
+            <img id="p-img1" class="logo-podio">
+            <div class="nombre-p" id="p-nom1">---</div>
+            <div class="bloque c-1">1</div>
+        </div>
+        <div class="columna">
+            <img id="p-img3" class="logo-podio">
+            <div class="nombre-p" id="p-nom3">---</div>
+            <div class="bloque c-3">3</div>
+        </div>
+    </div>
+    <button class="floating-action" style="bottom:20px" onclick="location.reload()">REINICIAR</button>
+</div>
+
+<button class="floating-action" id="main-btn" onclick="abrir()">INICIAR PARTIDO 1</button>
+
+<script>
+    let pIdx = 0, score1 = 0, score2 = 0;
+    let players = {}, wins = {"A":0, "B":0, "C":0};
+
+    // Función mágica para formatear nombre
+    function formatearNombreDuenio(nombre) {
+        let partes = nombre.trim().split(/\s+/);
+        if (partes.length >= 2) {
+            return `${partes[1].toUpperCase()} ${partes[0][0].toUpperCase()}.`;
+        }
+        return nombre.toUpperCase();
+    }
+
+    function generarTorneo() {
+        const datosRaw = [];
+        for(let i=1; i<=4; i++) {
+            datosRaw.push({
+                nombre: document.getElementById(`nom-${i}`).value || `Jugador ${i}`,
+                logo: document.getElementById(`logo-${i}`).value || `https://api.dicebear.com/7.x/avataaars/svg?seed=${i}`,
+                tag: (document.getElementById(`tag-${i}`).value || "TEAM").toUpperCase()
+            });
+        }
+        
+        // Mezcla aleatoria
+        for (let i = datosRaw.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [datosRaw[i], datosRaw[j]] = [datosRaw[j], datosRaw[i]];
+        }
+
+        const ids = ["A", "B", "C", "D"];
+        ids.forEach((id, index) => {
+            let duenioFormateado = formatearNombreDuenio(datosRaw[index].nombre);
+            players[id] = { 
+                name: `[${datosRaw[index].tag}] ${duenioFormateado}`, 
+                logo: datosRaw[index].logo 
+            };
+        });
+
+        // Llenar bracket con nombres formateados y logos personalizados
+        document.getElementById('in-A').value = players.A.name; document.getElementById('img-A').src = players.A.logo;
+        document.getElementById('in-B').value = players.B.name; document.getElementById('img-B').src = players.B.logo;
+        document.getElementById('in-C').value = players.C.name; document.getElementById('img-C').src = players.C.logo;
+        document.getElementById('in-D').value = players.D.name; document.getElementById('img-D').src = players.D.logo;
+        
+        document.getElementById('nA1').value = players.B.name; document.getElementById('img-B-r2').src = players.B.logo;
+        document.getElementById('nA2').value = players.C.name; document.getElementById('img-C-r3').src = players.C.logo;
+        document.getElementById('nA3').value = players.A.name; document.getElementById('img-A-r3').src = players.A.logo;
+        
+        document.getElementById('txt-s2').value = players.D.name; document.getElementById('img-s2').src = players.D.logo;
+
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('bracket-container').style.opacity = '1';
+        document.getElementById('bracket-container').style.pointerEvents = 'all';
+    }
+
+    // Funciones de control de marcador (sin cambios mayores)
+    function sc(j) { if(j===1) score1++; else score2++; document.getElementById('m-s1').innerText = score1; document.getElementById('m-s2').innerText = score2; }
+
+    function abrir() {
+        const partido = document.getElementById('p' + pIdx);
+        const inputs = partido.querySelectorAll('input');
+        const imgs = partido.querySelectorAll('img');
+        document.getElementById('m-img1').src = imgs[0].src; 
+        document.getElementById('m-img2').src = imgs[1].src;
+        document.getElementById('m-n1').innerText = inputs[0].value; 
+        document.getElementById('m-n2').innerText = inputs[1].value;
+        score1 = 0; score2 = 0; 
+        document.getElementById('m-s1').innerText = 0; 
+        document.getElementById('m-s2').innerText = 0;
+        document.getElementById('pantalla-marcador').style.display = 'flex';
+    }
+
+    function cerrar() {
+        if(score1 === score2) return alert("Empate no permitido");
+        document.getElementById('s'+(pIdx*2)).innerText = score1;
+        document.getElementById('s'+(pIdx*2+1)).innerText = score2;
+        const gNom = score1 > score2 ? document.getElementById('m-n1').innerText : document.getElementById('m-n2').innerText;
+        const gImg = score1 > score2 ? document.getElementById('m-img1').src : document.getElementById('m-img2').src;
+        const pNom = score1 > score2 ? document.getElementById('m-n2').innerText : document.getElementById('m-n1').innerText;
+        const pImg = score1 > score2 ? document.getElementById('m-img2').src : document.getElementById('m-img1').src;
+
+        if(pIdx < 3) {
+            if(pIdx===0) { if(score1>score2) wins.A++; else wins.B++; }
+            if(pIdx===1) { if(score1>score2) wins.B++; else wins.C++; }
+            if(pIdx===2) { if(score1>score2) wins.C++; else wins.A++; }
+            if(pIdx===2) {
+                let s = Object.keys(wins).sort((a,b) => wins[b] - wins[a]);
+                document.getElementById('txt-f1').value = players[s[0]].name; document.getElementById('img-f1').src = players[s[0]].logo;
+                document.getElementById('txt-b1').value = players[s[1]].name; document.getElementById('img-b1').src = players[s[1]].logo;
+                document.getElementById('txt-s1').value = players[s[2]].name; document.getElementById('img-s1').src = players[s[2]].logo;
+            }
+        } else if(pIdx === 3) {
+            document.getElementById('txt-f2').value = gNom; document.getElementById('img-f2').src = gImg;
+            document.getElementById('txt-b2').value = pNom; document.getElementById('img-b2').src = pImg;
+        } else if(pIdx === 4) {
+            window.bronzeWinner = {name: gNom, img: gImg};
+        } else if(pIdx === 5) {
+            document.getElementById('p-nom1').innerText = gNom; document.getElementById('p-img1').src = gImg;
+            document.getElementById('p-nom2').innerText = pNom; document.getElementById('p-img2').src = pImg;
+            document.getElementById('p-nom3').innerText = window.bronzeWinner.name; document.getElementById('p-img3').src = window.bronzeWinner.img;
+            document.getElementById('podio-final').style.display = 'flex';
+        }
+        document.getElementById('pantalla-marcador').style.display = 'none';
+        pIdx++;
+        document.getElementById('main-btn').innerText = pIdx < 6 ? "INICIAR PARTIDO " + (pIdx+1) : "FINALIZADO";
+    }
+</script>
+</body>
+</html>
